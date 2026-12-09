@@ -1,4 +1,4 @@
 {
-  "functions": { "api/index.py": { "includeFiles": "app.py" } },
+  "functions": { "api/index.py": { "includeFiles": "*.py", "excludeFiles": "tests/**" } },
   "rewrites": [{ "source": "/(.*)", "destination": "/api/index?__path=/$1" }]
 }

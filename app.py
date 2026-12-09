@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-مدیریت پروژه‌ها — برنامه‌ی تک‌فایلی با SQLite
+مدیریت پروژه‌ها و عادت‌های روزانه با SQLite
 ------------------------------------------------
 پروژه‌های طراحی سایت، سئو و نرم‌افزار: مراحل، کار بعدی، کارهای انجام‌شده،
 پول‌های دریافتی و هزینه‌ها.
@@ -28,7 +28,7 @@ import sqlite3
 import sys
 import threading
 import webbrowser
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import hmac
 import secrets
@@ -40,6 +40,9 @@ from http.cookies import SimpleCookie
 from socketserver import ThreadingMixIn
 from urllib.parse import parse_qs, urlencode
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
+
+from habits_ui import HABITS_HTML
+from language_ui import LANGUAGE_HTML
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("PM_DB") or os.path.join(BASE_DIR, "projects.db")
@@ -93,6 +96,17 @@ CREATE TABLE IF NOT EXISTS logs (
   text TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+-- Additive migration: the same database and backup keep all previous project records.
+CREATE TABLE IF NOT EXISTS daily_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL CHECK (kind IN ('english','exercise','reading')),
+  day TEXT NOT NULL,
+  title TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount >= 0),
+  notes TEXT NOT NULL DEFAULT '',
+  ref TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_daily_entries_kind_day ON daily_entries(kind, day DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_stages_project ON stages(project_id, position);
 CREATE INDEX IF NOT EXISTS idx_money_project ON money(project_id);
 CREATE INDEX IF NOT EXISTS idx_logs_project ON logs(project_id);
@@ -405,8 +419,85 @@ def project_of(conn, table, row_id):
 # API
 # ---------------------------------------------------------------------------
 
+DAILY_LIMITS = {"english": 1440, "exercise": 1440, "reading": 10000}
+
+
+def clean_daily_entry(kind, data):
+    if any(not isinstance(data.get(field, ""), str) for field in ("day", "title", "notes", "ref")):
+        raise BadRequest("اطلاعات ثبت روزانه معتبر نیست.")
+    day = to_en(data.get("day", "")).strip()
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+            raise ValueError()
+        date.fromisoformat(day)
+    except ValueError:
+        raise BadRequest("تاریخ رو درست انتخاب کن.")
+    title = text(data.get("title"), 180)
+    if not title:
+        raise BadRequest("عنوان رو بنویس.")
+    value = data.get("amount")
+    n = to_en(str(value)).strip() if type(value) in (str, int) else ""
+    if not re.fullmatch(r"[0-9]{1,5}", n) or int(n) > DAILY_LIMITS[kind]:
+        raise BadRequest("مقدار رو با عدد صحیح در محدودهٔ مجاز وارد کن.")
+    ref = text(data.get("ref"), 120)
+    if ref == "skip" and (kind == "english" or int(n) != 0):
+        raise BadRequest("برای روز بدون فعالیت، مقدار باید صفر باشه.")
+    return day, title, int(n), text(data.get("notes"), 4000), ref
+
+
+def daily_api(method, parts, body):
+    if len(parts) not in (2, 3) or parts[1] not in DAILY_LIMITS:
+        raise BadRequest("بخش ثبت روزانه پیدا نشد.")
+    kind = parts[1]
+    entry_id = None
+    if len(parts) == 3:
+        if not re.fullmatch(r"[0-9]{1,18}", parts[2]):
+            raise BadRequest("شناسهٔ ثبت معتبر نیست.")
+        entry_id = int(parts[2])
+
+    with _db_lock, db() as conn:
+        if method == "GET" and entry_id is None:
+            rows = conn.execute(
+                "SELECT id,day,title,amount,notes,ref FROM daily_entries WHERE kind=? ORDER BY day DESC,id DESC",
+                (kind,),
+            )
+            return {"entries": [dict(row) for row in rows]}
+
+        if method == "POST" and entry_id is None:
+            day, title, count, notes, ref = clean_daily_entry(kind, body)
+            if ref == "skip":
+                prior = conn.execute(
+                    "SELECT id FROM daily_entries WHERE kind=? AND day=? AND ref='skip'",
+                    (kind, day),
+                ).fetchone()
+                if prior:
+                    return {"ok": True, "id": prior["id"]}
+            cursor = conn.execute(
+                "INSERT INTO daily_entries (kind,day,title,amount,notes,ref) VALUES (?,?,?,?,?,?)",
+                (kind, day, title, count, notes, ref),
+            )
+            return {"ok": True, "id": cursor.lastrowid}
+
+        if method == "PUT" and entry_id is not None:
+            values = clean_daily_entry(kind, body)
+            cursor = conn.execute(
+                "UPDATE daily_entries SET day=?,title=?,amount=?,notes=?,ref=? WHERE id=? AND kind=?",
+                (*values, entry_id, kind),
+            )
+        elif method == "DELETE" and entry_id is not None:
+            cursor = conn.execute("DELETE FROM daily_entries WHERE id=? AND kind=?", (entry_id, kind))
+        else:
+            raise BadRequest("درخواست ثبت روزانه معتبر نیست.")
+        if cursor.rowcount == 0:
+            raise BadRequest("این ثبت پیدا نشد.")
+        return {"ok": True, "id": entry_id}
+
+
 def api(method, path, body):
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
+
+    if parts and parts[0] == "daily":
+        return daily_api(method, parts, body)
 
     if method == "GET" and parts == ["projects"]:
         return all_projects()
@@ -1126,7 +1217,18 @@ textarea.input{resize:vertical}
   </div>
 </div></div>
 
-<div class="wrap">
+<style>
+.daily-nav{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px;padding-bottom:12px}
+.daily-nav .btn[aria-pressed="true"]{font-weight:800;color:var(--ink);outline:2px solid var(--accent);outline-offset:-2px}
+#projects-pane[hidden],#english-pane[hidden],#habits-pane[hidden],.topbar [hidden]{display:none!important}
+@media(max-width:420px){.daily-nav .btn{flex:1;justify-content:center;white-space:normal}}
+</style>
+<nav class="wrap daily-nav" aria-label="بخش‌های برنامه">
+  <button type="button" class="btn" data-daily-view="projects" aria-controls="projects-pane" aria-pressed="true">پروژه‌ها</button>
+  <button type="button" class="btn" data-daily-view="english" aria-controls="english-pane" aria-pressed="false">یادگیری زبان</button>
+  <button type="button" class="btn" data-daily-view="habits" aria-controls="habits-pane" aria-pressed="false">ورزش و مطالعه</button>
+</nav>
+<div class="wrap" id="projects-pane">
   <div class="hello">
     <div><h1 id="greet"></h1><p id="summaryLine"></p></div>
     <div class="today" id="today"></div>
@@ -1628,11 +1730,30 @@ form.addEventListener("submit", async e => {
   finally { $("#saveBtn").disabled = false; }
 });
 document.addEventListener("keydown", e => {
+  if ($("#projects-pane").hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable) return;
   if ((e.key === "n" || e.key === "ن") && !e.target.closest("input,textarea,select") && !document.querySelector("dialog[open]")) { e.preventDefault(); openForm(null); }
   if (e.key === "/" && !e.target.closest("input,textarea")) { e.preventDefault(); $("#search").focus(); }
 });
 
 load().catch(e => { $("#list").innerHTML = `<div class="empty glass">${esc(e.message)}</div>`; });
+</script>
+""" + LANGUAGE_HTML + HABITS_HTML + """
+<script>
+(() => {
+  const viewButtons = [...document.querySelectorAll('.daily-nav [data-daily-view]')];
+  function setView(view) {
+    for (const button of viewButtons) {
+      const current = button.dataset.dailyView === view;
+      button.setAttribute('aria-pressed', String(current));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !current;
+    }
+    const projects = view === 'projects';
+    document.getElementById('search').closest('.search').hidden = !projects;
+    document.getElementById('newBtn').hidden = !projects;
+    document.dispatchEvent(new CustomEvent('daily:view', {detail:view}));
+  }
+  for (const button of viewButtons) button.addEventListener('click', () => setView(button.dataset.dailyView));
+})();
 </script>
 </body>
 </html>
