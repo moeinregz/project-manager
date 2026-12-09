@@ -67,317 +67,180 @@ PHASES = [
 WORKOUT_HTML = r"""
 <style>
 #wp-plan[hidden],#wp-plan [hidden]{display:none!important}
-#wp-plan{background:var(--panel);border:1px solid var(--stroke);border-radius:18px;padding:clamp(12px,3vw,23px);margin-bottom:14px;min-width:0}
+#wp-plan{background:var(--panel);border:1px solid var(--stroke);border-radius:16px;padding:clamp(12px,3vw,24px);margin-bottom:14px;min-width:0}
 #wp-plan .wp-top,#wp-plan .wp-row,#wp-plan .wp-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#wp-plan .wp-head h2{font-size:clamp(17px,3vw,22px)}
+#wp-plan h1{font-size:clamp(21px,4vw,27px);margin:0}
+#wp-plan h2{font-size:18px;margin:6px 0}
+#wp-plan p{margin:4px 0}
 #wp-plan .wp-muted{color:var(--dim);font-size:12px}
-#wp-plan .wp-nav{justify-content:flex-start;margin:12px 0}
-#wp-plan .wp-field{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--stroke);border-radius:9px;padding:7px;min-height:40px}
-#wp-plan .wp-nav label{display:flex;align-items:center;gap:5px}
-#wp-plan .wp-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
-#wp-plan .wp-day{display:grid;justify-items:center;align-content:center;box-sizing:border-box;min-width:0;min-height:60px;padding:3px 1px;font-size:12px;line-height:1.55}
-#wp-plan .wp-day[aria-current="date"]{border-bottom:3px solid var(--accent)}
-#wp-plan .wp-day[data-training="true"] span:last-child{font-weight:bold}
-#wp-plan .wp-phase{background:var(--bg2);border-inline-start:3px solid var(--accent);border-radius:9px;padding:7px 10px;margin-bottom:10px}
-#wp-plan .wp-movements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
-#wp-plan .wp-group{min-width:0;border:1px solid var(--stroke);background:var(--bg2);border-radius:11px;padding:8px}
-#wp-plan .wp-group h4{font-size:13px;margin:0 0 4px}
-#wp-plan .wp-group ul{list-style:none;padding:0;margin:0}
-#wp-plan .wp-move{display:grid;grid-template-columns:20px minmax(0,1fr) max-content;gap:7px;align-items:center;padding:6px 3px;min-height:42px}
-#wp-plan .wp-move + .wp-move{border-top:1px solid var(--stroke)}
-#wp-plan .wp-move input{width:18px;height:18px;padding:0;accent-color:var(--accent)}
+#wp-plan .wp-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+#wp-plan .wp-day{display:grid;justify-items:center;align-content:center;box-sizing:border-box;min-width:0;min-height:54px;padding:5px;font-size:13px;
+  color:var(--ink);background:var(--bg2);border:1px solid var(--stroke);border-radius:10px;cursor:pointer;text-align:center}
+#wp-plan .wp-day small{color:var(--dim);font-size:11px}
+#wp-plan .wp-day[aria-pressed=true]{border-color:var(--accent);outline:1px solid var(--accent);background:var(--accent-soft)}
+#wp-plan .wp-day:focus-visible,#wp-plan input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#wp-plan .wp-group{padding:8px 0;margin-top:8px}
+#wp-plan .wp-group h3{font-size:13px;color:var(--dim);margin:0 0 4px}
+#wp-plan .wp-move{display:grid;grid-template-columns:22px minmax(0,1fr) max-content;gap:8px;align-items:center;padding:6px;min-height:45px;border-bottom:1px solid var(--stroke)}
+#wp-plan .wp-move input{width:19px;height:19px;padding:0;accent-color:var(--accent)}
 #wp-plan .wp-move bdi{overflow-wrap:anywhere}
-#wp-plan .wp-sets{font-weight:bold;font-size:12px;white-space:nowrap}
-#wp-plan .wp-status{margin:8px 0 0!important;overflow-wrap:anywhere;min-height:1.6em}
-#wp-plan .wp-rest{padding:10px 0}
+#wp-plan .wp-move bdi:last-child{font-weight:bold;font-size:12px;white-space:nowrap}
 #wp-plan .wp-count{font-weight:bold;font-size:13px}
-#wp-plan .wp-note{margin-top:9px!important}
-#wp-plan details{margin-top:10px;border-top:1px solid var(--stroke);padding-top:8px}
-#wp-plan summary{cursor:pointer;font-weight:700}
-#wp-plan details ul{padding-inline-start:24px;margin:6px 0}
-@media(max-width:620px){#wp-plan .wp-movements{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:370px){#wp-plan .wp-day{font-size:10px}#wp-plan .wp-days{gap:2px}}
+#wp-plan details{margin-top:12px;border-top:1px solid var(--stroke);padding-top:8px}
+#wp-plan summary,#habits-pane .hb-extra>summary{cursor:pointer;font-weight:700}
+#wp-plan .wp-nav{justify-content:flex-start;margin:8px 0}
+#wp-plan .wp-nav input,#wp-plan .wp-nav select{background:var(--bg);color:var(--ink);border:1px solid var(--stroke);border-radius:8px;padding:6px}
+#habits-pane .hb-extra{border:1px solid var(--stroke);border-radius:12px;padding:12px;margin:10px 0}
+@media(max-width:480px){#wp-plan .wp-days{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <section id="wp-plan" aria-labelledby="wp-heading" hidden>
   <div class="wp-top">
-    <div class="wp-head">
-      <h2 id="wp-heading">برنامهٔ ۱۲ هفته‌ای ورزش</h2>
-      <p class="wp-muted">جلسهٔ هر روز را ببین و حرکت‌هایی را که انجام دادی علامت بزن.</p>
-    </div>
-    <button type="button" id="wp-today">امروز</button>
+    <div><h1 id="wp-heading">برنامهٔ تمرین</h1><p class="wp-muted">جلسه رو انتخاب کن؛ حرکت‌های انجام‌شده رو تیک بزن.</p></div>
+    <button class="btn" type="button" id="wp-today">امروز / جلسهٔ بعد</button>
   </div>
-  <div class="wp-nav">
-    <label>هفته <select class="wp-field" id="wp-week"></select></label>
-    <label>شروع برنامه <input class="wp-field" type="date" id="wp-start" aria-describedby="wp-start-note"></label>
-  </div>
-  <p class="wp-muted" id="wp-start-note">شروع برنامه روی شنبه تنظیم و در سایت ذخیره می‌شود. تا قبل از ذخیره، شنبهٔ همین هفته مبناست.</p>
-  <div class="wp-days" id="wp-days" role="group" aria-label="روزهای هفته"></div>
-  <div class="wp-phase" id="wp-phase" hidden></div>
+  <div class="wp-days" id="wp-days" role="group" aria-label="چهار جلسهٔ تمرین"></div>
+  <p class="wp-muted" id="wp-context"></p>
   <div class="wp-row">
-    <h3 id="wp-session"></h3>
+    <h2 id="wp-session"></h2>
     <span id="wp-count" class="wp-count" aria-live="polite"></span>
   </div>
-  <div id="wp-movements" class="wp-movements"></div>
-  <p class="wp-rest" id="wp-rest" hidden></p>
-  <p class="wp-status" id="wp-status" role="status" aria-live="polite"></p>
-  <button type="button" id="wp-retry" hidden>تلاش دوباره</button>
-  <p class="wp-muted wp-note">اگر حرکتی درد ایجاد کرد، ادامه نده. اگر درد باقی ماند یا تکرار شد، با پزشک یا فیزیوتراپیست مشورت کن.</p>
-  <p class="wp-muted">تیک‌ها اجرای حرکت‌ها را ثبت می‌کنند؛ زمان و جزئیات جلسه را در قسمت «ثبت تمرین» بنویس.</p>
+  <div id="wp-movements"></div>
+  <p class="wp-muted" id="wp-status" role="status"></p>
+  <button class="btn" type="button" id="wp-retry" hidden>تلاش دوباره</button>
   <details>
-    <summary>ترتیب تمرین و زمان استراحت</summary>
-    <ul class="wp-muted">
-      <li>اگر فقط سه روز وقت داری، سه جلسهٔ اول را در اولویت بگذار.</li>
-      <li>۵ تا ۸ دقیقه گرم‌کردن؛ بعد حرکت‌های مهارتی و سپس تمرین اصلی. هدف هر جلسه ۶۰ تا ۸۰ دقیقه است.</li>
-      <li>استراحت: مهارتی ۹۰ تا ۱۲۰ ثانیه؛ حرکت ترکیبی سنگین ۲ تا ۳ دقیقه؛ تک‌مفصلی ۶۰ تا ۹۰ ثانیه؛ میان‌تنه ۴۵ تا ۶۰ ثانیه.</li>
-    </ul>
+    <summary>گرم‌کردن و روتین تحرک</summary>
+    <p class="wp-muted">طبق برنامه‌ات: ۵ تا ۸ دقیقه گرم‌کردن؛ بعد مهارت و بعد تمرین اصلی. اگر فقط سه روز وقت داری، سه جلسهٔ اول را انتخاب کن. دوشنبه روز تحرک است؛ چهارشنبه و جمعه روز استراحت‌اند.</p>
+    <p class="wp-muted">روتین تحرک از برنامهٔ خودت: Bird Dog (۳×۸ هر طرف)، Dead Bug (۲×۱۰ هر طرف)، Glute Bridge (۲×۱۵)، کشش همسترینگ (۲×۳۰ ثانیه هر پا)، کشش جلوی لگن (۲×۳۰ ثانیه هر طرف) و Seated Compression (۲×۱۰ با زانو خم). اگر حرکتی درد ایجاد کرد، ادامه نده.</p>
+  </details>
+  <details id="wp-settings">
+    <summary>هفته‌ها و تنظیمات برنامهٔ ۱۲ هفته‌ای</summary>
+    <div class="wp-nav">
+      <label>هفته <select id="wp-week"></select></label>
+      <label>شروع برنامه <input type="date" id="wp-start"></label>
+    </div>
+    <p class="wp-muted" id="wp-phase"></p>
+    <p class="wp-muted">استراحتِ ثبت‌شده در برنامه: مهارت ۹۰ تا ۱۲۰ ثانیه، حرکت سنگین ۲ تا ۳ دقیقه، حرکت تک‌عضله‌ای ۶۰ تا ۹۰ ثانیه، میان‌تنه ۴۵ تا ۶۰ ثانیه.</p>
   </details>
 </section>
 <script>
 (() => {
-  'use strict';
-  const DAYS = __WORKOUT_DATA__;
-  const PHASES = __WORKOUT_PHASES__;
-  const pane = document.getElementById('wp-plan');
-  if (!pane) return;
-  const $ = id => pane.querySelector('#' + id);
-  const el = (tag, text, cls) => {
-    const n = document.createElement(tag);
-    if (text !== undefined) n.textContent = text;
-    if (cls) n.className = cls;
-    return n;
-  };
-  const names = ['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
-  const num = new Intl.NumberFormat('fa-IR');
-  const short = new Intl.DateTimeFormat('fa-IR', {month:'numeric',day:'numeric'});
-  const long = new Intl.DateTimeFormat('fa-IR', {month:'long',day:'numeric'});
-  const restDay = {2:['موبیلیتی','برای دوشنبه، موبیلیتی در برنامه است. جلسهٔ اصلی نداری.'],4:['ریکاوری','چهارشنبه روز ریکاوری است.'],6:['ریکاوری','جمعه روز ریکاوری است.']};
-  const asDate = (y,m,d) => new Date(y,m,d,12);
-  const copyAdd = (date, offset) => asDate(date.getFullYear(),date.getMonth(),date.getDate()+offset);
-  const stamp = date => [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
-  const parse = day => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-    const [y,m,d] = day.split('-').map(Number);
-    const date = asDate(y,m-1,d);
-    return stamp(date) === day ? date : null;
-  };
-  const weekday = date => (date.getDay()+1)%7;
-  const utcDay = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())/86400000;
-  const saturday = date => copyAdd(date,-weekday(date));
-  let start = saturday(new Date());
-  let persisted = false;
-  let selected = start;
-  const thisWeek = () => Math.floor((utcDay(new Date())-utcDay(start))/7)+1;
-  const validWeek = n => Math.max(1,Math.min(12,n));
-  let week = validWeek(thisWeek());
-  if (week === thisWeek()) selected = new Date();
-  else selected = copyAdd(start,(week-1)*7);
-  let entries = new Set(), loading = false, fault = false, version = 0;
-  let saving = false;
-  function showMessage(message) { $('wp-status').textContent=message; }
-  for (let n=1;n<=12;n++) {
-    const opt = el('option','هفتهٔ '+num.format(n));
-    opt.value = n;
-    $('wp-week').append(opt);
-  }
-  $('wp-start').value = stamp(start);
-  $('wp-week').value = week;
-  function stopNavigation(stop) {
-    for (const id of ['wp-today','wp-start','wp-week','wp-retry']) $(id).disabled=stop;
-    for (const button of $('wp-days').children) button.disabled=stop;
-  }
-  async function getChecks(date, data) {
-    const options = {credentials:'same-origin',cache:'no-store'};
-    if (data !== undefined) {
-      options.method='POST';
-      options.headers={'Content-Type':'application/json'};
-      options.body=JSON.stringify(data);
+  const DAYS=__WORKOUT_DATA__, PHASES=__WORKOUT_PHASES__, ids=[0,1,3,5];
+  const labels={0:['شنبه','سینه و پشت بازو'],1:['یکشنبه','پشت و جلو بازو'],3:['سه‌شنبه','پا و شکم'],5:['پنجشنبه','مهارت و بالاتنه']};
+  const pane=document.getElementById('wp-plan');
+  const get=id=>document.getElementById(id);
+  const el=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt!==undefined)a.textContent=txt;if(cls)a.className=cls;return a;};
+  const fmt=new Intl.DateTimeFormat('fa-IR',{day:'numeric', month:'long'});
+  const nf=new Intl.NumberFormat('fa-IR');
+  const add=(d,delta)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+delta,12);
+  const stamp=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const parse=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s)?new Date(s+'T12:00:00'):null;
+  const ix=d=>(d.getDay()+1)%7;
+  const utc=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+  const sat=d=>add(d,-ix(d));
+  const later=d=>stamp(d)>stamp(new Date());
+  let start=sat(new Date()), selection=start, persisted=false, loading=false, saving=false, error=false, token=0, checks=new Set(), manual=false;
+  const weekFor=date=>Math.floor((utc(date)-utc(start))/7)+1;
+  function nextDate(){
+    const today=new Date();
+    if(weekFor(today)<1)return start;
+    if(weekFor(today)>12)return add(start,82);
+    for(let i=0;i<7;i++){
+      const d=add(today,i);
+      if(weekFor(d)>12)break;
+      if(ids.includes(ix(d)))return d;
     }
-    const result = await fetch('/api/workout-plan/'+stamp(date),options);
-    if (!result.ok) throw new Error('HTTP '+result.status);
-    return result.json();
+    return add(start,82);
   }
-  function draw(focusIndex) {
-    const first = copyAdd(start,(week-1)*7);
-    const today = stamp(new Date()), focus = stamp(selected), idx = weekday(selected);
-    $('wp-days').replaceChildren(...Array.from({length:7},(_,i) => {
-      const current = copyAdd(first,i), day = stamp(current);
-      const b = el('button',undefined,'wp-day');
-      b.type='button';
-      b.dataset.training=String(!!DAYS[i]);
-      b.setAttribute('aria-pressed',String(day===focus));
-      b.setAttribute('aria-label', names[i]+' '+long.format(current)+(DAYS[i] ? '، '+DAYS[i].title : '، '+restDay[i][0]));
-      if (day===today) b.setAttribute('aria-current','date');
-      b.append(el('span',names[i]),el('span',short.format(current)),el('span',DAYS[i] ? 'تمرین' : restDay[i][0]));
-      b.addEventListener('click',()=>selectDay(current,i));
+  selection=nextDate();
+  const box=get('wp-week'), startInput=get('wp-start');
+  for(let n=1;n<=12;n++){const opt=el('option','هفتهٔ '+nf.format(n));opt.value=n;box.append(opt);}
+  const status=t=>{get('wp-status').textContent=t;};
+  async function req(date,body){
+    const res=await fetch('/api/workout-plan/'+stamp(date),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+    const obj=await res.json();
+    if(!res.ok || obj.ok===false)throw Error(obj.message||'خواندن یا ذخیره ممکن نشد.');
+    return obj;
+  }
+  function draw(focusIndex){
+    const week=weekFor(selection), saturday=sat(selection), index=ix(selection), now=new Date(), isFuture=later(selection);
+    box.value=String(week);box.disabled=saving;startInput.value=stamp(start);startInput.disabled=saving;get('wp-today').disabled=saving;
+    get('wp-days').replaceChildren(...ids.map(i=>{
+      const date=add(saturday,i);
+      const b=el('button',undefined,'wp-day');
+      b.type='button'; b.dataset.index=i;b.disabled=saving;
+      b.setAttribute('aria-pressed',String(i===index));
+      b.append(el('strong',labels[i][1]),el('small',labels[i][0]+' · '+fmt.format(date)));
+      b.onclick=()=>{manual=true;load(date,i);};
       return b;
     }));
-    if (Number.isInteger(focusIndex)) $('wp-days').children[focusIndex].focus();
-    const phase = PHASES.find(p=>p.from<=week && p.to>=week);
-    $('wp-phase').hidden=!phase;
-    if (phase) {
-      const deload = [4,8,12].includes(week);
-      $('wp-phase').replaceChildren(el('strong',phase.title),el('span',deload ? ' · هفتهٔ سبک: طبق برنامه، حجم تمرین حدود ۳۰ تا ۴۰٪ کمتر است.' : ''));
-    }
-    const data = DAYS[idx];
-    $('wp-session').textContent=(data?data.title:restDay[idx][0])+' · '+long.format(selected);
-    $('wp-rest').hidden=!!data;
-    if (!data) $('wp-rest').textContent=restDay[idx][1];
-    $('wp-movements').hidden=!data;
-    $('wp-retry').hidden=!fault;
-    $('wp-start-note').textContent=persisted ? 'تاریخ شروع ذخیره شده است. هر هفته از شنبه آغاز می‌شود.' : 'شروع برنامه روی شنبه تنظیم و در سایت ذخیره می‌شود. تا قبل از ذخیره، شنبهٔ همین هفته مبناست.';
-    if (!data) {
-      $('wp-movements').replaceChildren();
-      $('wp-count').textContent='';
-      return;
-    }
-    const scheduled = data.groups.flatMap(group=>group.moves);
-    const count = scheduled.filter(m=>entries.has(m[0])).length;
-    $('wp-count').textContent=loading?'در حال خواندن…':fault?'وضعیت نامشخص':num.format(count)+' از '+num.format(scheduled.length)+' حرکت';
-    $('wp-movements').replaceChildren(...data.groups.map(group => {
-      const box = el('div',undefined,'wp-group');
-      box.append(el('h4',group.name));
-      const list = el('ul');
-      for (const [id,name,sets] of group.moves) {
-        const input = el('input');
-        input.type='checkbox';
-        input.checked=entries.has(id);
-        input.disabled=loading || fault || saving;
-        input.setAttribute('aria-label',name+'، '+sets);
-        input.addEventListener('change',()=>toggle(id,input));
-        const label = el('label',undefined,'wp-move');
-        label.append(input,el('bdi',name),el('bdi',sets,'wp-sets'));
-        const li = el('li');
-        li.append(label);
-        list.append(li);
+    if(focusIndex!==undefined) [...get('wp-days').children].find(b=>b.dataset.index===String(focusIndex))?.focus();
+    const [day,label]=labels[index], current=DAYS[index];
+    get('wp-session').textContent=label;
+    get('wp-context').textContent=isFuture
+      ? (!manual && !ids.includes(ix(now))?'امروز تمرین اصلی نداری. ':'')+'پیش‌نمایش '+day+' '+fmt.format(selection)+'؛ تیک از همان تاریخ فعال می‌شود.'
+      : (stamp(selection)===stamp(now)?'جلسهٔ امروز':day+' · '+fmt.format(selection));
+    const phase=PHASES.find(p=>p.from<=week && p.to>=week);
+    get('wp-phase').textContent=(phase?.title||'')+([4,8,12].includes(week)?' · هفتهٔ سبک؛ طبق برنامه حدود ۳۰ تا ۴۰٪ حجم کمتر.':'');
+    const count=current.groups.reduce((n,g)=>n+g.moves.length,0);
+    get('wp-count').textContent=loading?'در حال خواندن…':nf.format(checks.size)+' از '+nf.format(count)+' حرکت';
+    get('wp-retry').hidden=!error;
+    get('wp-movements').replaceChildren(...current.groups.map(g=>{
+      const group=el('div',undefined,'wp-group');group.append(el('h3',g.name));
+      for(const [id,name,sets] of g.moves){
+        const row=el('label',undefined,'wp-move'), c=el('input');c.type='checkbox';c.dataset.move=id;
+        c.checked=checks.has(id);c.disabled=loading||error||saving||isFuture;
+        c.setAttribute('aria-label',name+'، '+sets.replace(/s$/,' ثانیه'));
+        c.onchange=()=>toggle(id,c.checked);
+        row.append(c,el('bdi',name),el('bdi',sets.replace(/s$/,' ثانیه')));group.append(row);
       }
-      box.append(list);
-      return box;
+      return group;
     }));
   }
-  function syncCount() {
-    const data = DAYS[weekday(selected)];
-    if (!data) return;
-    const scheduled = data.groups.flatMap(group=>group.moves);
-    const count = scheduled.filter(m=>entries.has(m[0])).length;
-    $('wp-count').textContent=num.format(count)+' از '+num.format(scheduled.length)+' حرکت';
-  }
-  async function toggle(id, input) {
-    if (saving || loading || fault) { input.checked=entries.has(id); return; }
-    const checked=input.checked;
-    saving=true;
-    const onDay=selected;
-    const hadFocus=document.activeElement===input;
-    stopNavigation(true);
-    pane.querySelectorAll('.wp-move input').forEach(x=>{ x.disabled=true; });
-    showMessage('در حال ذخیره…');
-    try {
-      if (!persisted) {
-        await getChecks(onDay,{start_date:stamp(start)});
-        persisted=true;
-        $('wp-start-note').textContent='تاریخ شروع ذخیره شده است. هر هفته از شنبه آغاز می‌شود.';
+  async function load(date,focusIndex,sync=false){
+    if(saving)return;
+    const seq=++token;
+    selection=date;loading=true;error=false;checks=new Set();status('');draw(focusIndex);
+    try{
+      const data=await req(date);
+      if(seq!==token)return;
+      const saved=parse(data.start_date);
+      if(saved && (sync||!persisted) && stamp(saved)!==stamp(start)){
+        start=sat(saved);persisted=true;manual=false;return load(nextDate());
       }
-      await getChecks(onDay,{id,checked});
-      if(checked) entries.add(id); else entries.delete(id);
-      syncCount();
-      showMessage('ذخیره شد.');
-    } catch (e) {
-      input.checked = entries.has(id);
-      showMessage('ذخیره نشد. دوباره تلاش کن.');
-    } finally {
-      saving=false;
-      stopNavigation(false);
-      pane.querySelectorAll('.wp-move input').forEach(x=>x.disabled=false);
-      if(hadFocus && !pane.hidden && pane.closest('#habits-pane') && !pane.closest('#habits-pane').hidden) input.focus();
-    }
+      if(saved)persisted=true;
+      checks=new Set(data.checks||[]);
+    }catch(e){if(seq===token){error=true;status(e.message);}}
+    finally{if(seq===token){const focus=document.activeElement?.dataset?.index;loading=false;draw(focus);}}
   }
-  async function selectDay(date, focusIndex, syncStart=false) {
-    if(saving) return;
-    selected=date;
-    const ticket=++version;
-    entries=new Set();
-    loading=true;
-    fault=false;
-    showMessage('');
-    draw(focusIndex);
-    try {
-      const result=await getChecks(date);
-      if(ticket!==version) return;
-      if(!Array.isArray(result.checks)) throw new Error('Bad response');
-      const saved=parse(result.start_date || '');
-      if (saved && (syncStart || !persisted) && stamp(saved)!==stamp(start)) {
-        start=saturday(saved);
-        persisted=true;
-        $('wp-start').value=stamp(start);
-        const current=thisWeek();
-        goWeek(current, current>=1 && current<=12 ? weekday(new Date()) : 0);
-        return;
-      }
-      if (saved) persisted=true;
-      entries=new Set(result.checks);
-    } catch (e) {
-      if(ticket!==version) return;
-      fault=true;
-      showMessage('دریافت وضعیت تمرین ممکن نشد.');
-    } finally {
-      if(ticket===version) {
-        loading=false;
-        const oldFocus=document.activeElement;
-        const index=[...$('wp-days').children].indexOf(oldFocus);
-        draw(index===-1?undefined:index);
-      }
-    }
+  async function toggle(id,checked){
+    if(saving||loading||error||later(selection))return;
+    saving=true;draw();status('در حال ذخیره…');
+    try{
+      if(!persisted){await req(selection,{start_date:stamp(start)});persisted=true;}
+      await req(selection,{id,checked});
+      if(checked)checks.add(id);else checks.delete(id);
+      status('ذخیره شد.');
+    }catch(e){status(e.message);}
+    finally{saving=false;draw();pane.querySelector('[data-move="'+id+'"]')?.focus();}
   }
-  function goWeek(next, offset) {
-    week=validWeek(next);
-    $('wp-week').value=week;
-    selectDay(copyAdd(start,(week-1)*7+offset));
-  }
-  $('wp-week').addEventListener('change',()=>goWeek(Number($('wp-week').value),weekday(selected)));
-  $('wp-retry').addEventListener('click',()=>selectDay(selected,undefined,true));
-  $('wp-today').addEventListener('click',()=>{
-    const current=thisWeek();
-    if(current<1 || current>12) {
-      showMessage('امروز خارج از بازهٔ این برنامه است. در صورت نیاز تاریخ شروع را عوض کن.');
-      return;
-    }
-    goWeek(current,weekday(new Date()));
+  get('wp-today').onclick=()=>{manual=false;load(nextDate());};
+  get('wp-retry').onclick=()=>load(selection,undefined,true);
+  box.onchange=()=>{manual=true;load(add(start,(Number(box.value)-1)*7+ix(selection)));};
+  startInput.onchange=async()=>{
+    const desired=parse(startInput.value);
+    if(!desired||saving){draw();return;}
+    const newStart=sat(desired);saving=true;++token;draw();
+    try{
+      await req(selection,{start_date:stamp(newStart)});
+      start=newStart;persisted=true;manual=false;
+    }catch(e){saving=false;loading=false;draw();status(e.message);return;}
+    saving=false;load(nextDate());
+  };
+  document.addEventListener('daily:habit-kind',e=>{
+    pane.hidden=e.detail!=='exercise';
+    if(!pane.hidden&&!saving)load(manual?selection:nextDate(),undefined,true);
   });
-  $('wp-start').addEventListener('change',async()=>{
-    if(saving) return;
-    const value=parse($('wp-start').value);
-    if(!value) {
-      $('wp-start').value=stamp(start);
-      showMessage('یک تاریخ معتبر برای شروع انتخاب کن.');
-      return;
-    }
-    const proposed=saturday(value);
-    ++version;
-    saving=true;
-    stopNavigation(true);
-    pane.querySelectorAll('.wp-move input').forEach(x=>x.disabled=true);
-    showMessage('در حال ذخیرهٔ تاریخ شروع…');
-    try {
-      await getChecks(selected,{start_date:stamp(proposed)});
-      start=proposed;
-      persisted=true;
-    } catch (e) {
-      $('wp-start').value=stamp(start);
-      saving=false;
-      stopNavigation(false);
-      await selectDay(selected);
-      showMessage('تاریخ شروع ذخیره نشد. دوباره تلاش کن.');
-      return;
-    }
-    $('wp-start').value=stamp(start);
-    saving=false;
-    stopNavigation(false);
-    const current=thisWeek();
-    goWeek(current, current>=1 && current<=12 ? weekday(new Date()) : 0);
-  });
-  document.addEventListener('daily:habit-kind',event=>{
-    pane.hidden=event.detail!=='exercise';
-    if(!pane.hidden && !saving) selectDay(selected, undefined, true);
-  });
+  draw();
 })();
 </script>
 """.replace("__WORKOUT_DATA__", json.dumps(WORKOUT_DAYS, ensure_ascii=False).replace("<", "\\u003c")).replace(

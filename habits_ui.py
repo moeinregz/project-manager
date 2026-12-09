@@ -50,13 +50,12 @@ HABITS_HTML = r"""
 @media(max-width:370px){#habits-pane .hb-metrics{grid-template-columns:1fr}#habits-pane .hb-days{gap:2px}#habits-pane .hb-day{font-size:10px}#habits-pane .hb-form-cols{grid-template-columns:1fr}}
 </style>
 <section id="habits-pane" dir="rtl" aria-labelledby="hb-heading" hidden>
-  <div class="hb-hero">
-    <h1 id="hb-heading">ورزش</h1>
-    <div id="workout-private-notes" class="private-plan-cards" hidden></div>
-    <p class="hb-muted">تمرین‌ها و کتاب‌هایت را ثبت کن و ببین این هفته چقدر پیش رفته‌ای.</p>
-  </div>
+  <h1 id="hb-heading" style="position:absolute;width:1px;height:1px;overflow:hidden">ورزش</h1>
   __WORKOUT_PLAN__
-  __WORKOUT_METRICS__
+  <details class="hb-extra">
+    <summary>رکوردها، یادداشت‌ها و جزئیات بیشتر</summary>
+    <div id="workout-private-notes" class="private-plan-cards" hidden></div>
+    __WORKOUT_METRICS__
   <div role="group" aria-label="نوع فعالیت" class="hb-tabs">
     <button type="button" data-kind="exercise" aria-pressed="true">ورزش</button>
     <button type="button" data-kind="reading" aria-pressed="false">یادداشت‌های قدیمی مطالعه</button>
@@ -102,6 +101,7 @@ HABITS_HTML = r"""
     <p class="hb-muted">مجموع صفحاتی که برای هر عنوان در این برنامه ثبت کرده‌ای.</p>
     <ul id="hb-book-totals"></ul>
   </div>
+  </details>
 </section>
 <script>
 (() => {
