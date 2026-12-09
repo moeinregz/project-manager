@@ -23,7 +23,7 @@ class DailyTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         # Recreate the legacy schema with an existing project before the new app starts.
-        before, tail = app.SCHEMA.split("CREATE TABLE IF NOT EXISTS daily_entries", 1)
+        before, tail = app.SCHEMA.split("CREATE TABLE IF NOT EXISTS english_checks", 1)
         indexes = tail[tail.index("CREATE INDEX IF NOT EXISTS idx_stages_project"):]
         with sqlite3.connect(self.path) as conn:
             conn.executescript(before + indexes)
@@ -104,6 +104,80 @@ class DailyTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(state["entries"][0]["amount"], 20)
             self.assertEqual(len(self.request("GET", "/api/projects", cookie=cookie)[1]), 1)
+
+    def test_english_week_and_review_persist(self):
+        first = "/api/english-plan/2026-12-05"
+        next_week = "/api/english-plan/2026-12-12"
+        self.assertEqual(self.request("GET", first)[1]["checks"], [])
+        self.assertEqual(self.request("GET", "/api/english-plan/2026-12-06")[0], 400)
+        for _ in range(2):
+            self.assertEqual(self.request("POST", first,
+                                          dict(action="check", id=24, checked=True))[0], 200)
+        self.assertEqual(self.request("GET", first)[1]["checks"], [24])
+        self.assertEqual(self.request("GET", next_week)[1]["checks"], [])
+        self.assertEqual(self.request("GET", next_week)[1]["first_week"], "2026-12-05")
+        self.request("POST", first, dict(action="check", id=24, checked=False))
+        self.assertEqual(self.request("GET", first)[1]["checks"], [])
+        self.assertEqual(self.request("POST", first, dict(action="add", id=40, day="2026-12-09"))[0], 200)
+        for day, expected in (("2026-12-10","2026-12-12"), ("2026-12-12","2026-12-16"),
+                              ("2026-12-16","2026-12-23"), ("2026-12-23","2027-01-08"),
+                              ("2027-01-08","")):
+            response = self.request("POST", next_week,
+                                    dict(action="recall", id=40, day=day, remembered=True))
+            self.assertEqual(response[0], 200)
+            self.assertEqual(self.request("GET", first)[1]["reviews"][0]["due"], expected)
+        self.assertEqual(self.request("POST", first, dict(action="add", id=41, day="2026-12-09"))[0], 200)
+        self.assertEqual(self.request("POST", first,
+                                      dict(action="recall", id=41, day="2026-12-09", remembered=False))[0], 400)
+        self.assertEqual(self.request("POST", first,
+                                      dict(action="recall", id=41, day="2026-12-10", remembered=False))[0], 200)
+        self.assertEqual(self.request("GET", first)[1]["reviews"][1]["due"], "2026-12-11")
+        self.assertEqual(self.request("GET", "/api/daily/english")[1]["entries"], [])
+
+    def test_portal_book_workout_and_private_import(self):
+        manifest = self.request("GET", "/daily.webmanifest")
+        self.assertEqual(manifest[0], 200)
+        self.assertIn(b'"display": "standalone"', manifest[1])
+        for n in (192, 512):
+            status, data = self.request("GET", "/daily-icon-" + str(n) + ".png")
+            self.assertEqual(status, 200)
+            self.assertTrue(data.startswith(bytes.fromhex("89504e470d0a1a0a")))
+        self.assertEqual(self.request("GET", "/daily-worker.js")[0], 200)
+        workout = "/api/workout-plan/2026-12-05"
+        self.assertEqual(self.request("POST", workout, {"start_date":"2026-12-05"})[0], 200)
+        self.assertEqual(self.request("POST", workout, {"id":0, "checked":True})[0], 200)
+        self.assertEqual(self.request("POST", workout, {"id":8, "checked":True})[0], 400)
+        self.assertEqual(self.request("GET", workout)[1], {"checks":[0], "start_date":"2026-12-05"})
+        self.assertEqual(self.request("GET", "/api/workout-plan/2026-12-12")[1]["checks"], [])
+        metrics = "/api/workout-metrics"
+        self.assertEqual(self.request("POST", metrics, {"day":"2026-12-05","metric":"weight","value":70.5})[0], 200)
+        self.assertEqual(self.request("GET", metrics)[1]["records"][0]["value"], 70.5)
+        self.assertEqual(self.request("POST", metrics, {"day":"2026-12-05","metric":"pushups","value":20.5})[0], 400)
+
+        portal = "/api/personal-plan"
+        preset = {"schema":"pm-private-plan-v1", "book":{"title":"کتاب نمونه","start_page":100},
+                  "blocks":[{"area":"english","title":"شروع","text":"آزمایشی"}]}
+        self.assertIsNone(self.request("GET", portal)[1]["preset"])
+        self.assertEqual(self.request("POST", portal, preset)[0], 200)
+        self.assertTrue(self.request("POST", portal, preset)[1]["already_imported"])
+        self.assertEqual(self.request("GET", portal)[1]["preset"][0]["text"], "آزمایشی")
+        url = "/api/book-tracker"
+        initial = self.request("GET", url)[1]
+        book = initial["books"][0]
+        self.assertEqual((len(initial["books"]),book["current_page"],initial["goal"],len(initial["sessions"])), (1,100,5,0))
+        book_id = book["id"]
+        self.assertEqual(self.request("POST", url, {"action":"log","id":book_id,"day":"2026-12-09","page":105})[0], 200)
+        self.assertEqual(self.request("POST", url, {"action":"log","id":book_id,"day":"2026-12-08","page":110})[0], 400)
+        session = self.request("GET", url)[1]["sessions"][0]
+        self.assertEqual(session["to_page"]-session["from_page"], 5)
+        self.assertEqual(self.request("POST", url, {"action":"remove_log","id":session["id"]})[0], 200)
+        self.assertEqual(self.request("GET", url)[1]["books"][0]["current_page"], 100)
+        self.assertEqual(self.request("POST", url, {"action":"add","title":"بعدی","start_page":0,"total_pages":200})[0], 200)
+        second = self.request("GET", url)[1]["books"][1]
+        self.assertEqual(second["state"], "queued")
+        self.assertEqual(self.request("POST", url, {"action":"start","id":second["id"]})[0], 400)
+        self.assertEqual(self.request("POST", url, {"action":"finish","id":book_id})[0], 200)
+        self.assertEqual(self.request("POST", url, {"action":"start","id":second["id"]})[0], 200)
 
     def test_validation_auth_and_vercel_path(self):
         for entry in (self.entry(day="2026-02-31"), self.entry(amount=-1),

@@ -1,5 +1,7 @@
 """Self-contained English study and progress pane for Project Manager."""
 
+from english_plan import WEEK_HTML
+
 LANGUAGE_HTML = r"""
 <style>
 #english-pane{max-width:1240px;margin:0 auto;padding:24px 20px 70px}
@@ -52,6 +54,8 @@ LANGUAGE_HTML = r"""
     </div>
     <progress id="en-progress" max="60" value="0" aria-label="پیشرفت تا هدف روزانه"></progress>
   </div>
+  <div id="english-private-notes" class="private-plan-cards" hidden></div>
+  __ENGLISH_WEEK_PLAN__
   <div class="en-grid">
     <div>
       <article class="en-card">
@@ -485,4 +489,4 @@ LANGUAGE_HTML = r"""
   renderHistory();
 })();
 </script>
-"""
+""".replace("__ENGLISH_WEEK_PLAN__", WEEK_HTML)

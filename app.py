@@ -28,7 +28,7 @@ import sqlite3
 import sys
 import threading
 import webbrowser
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import hmac
 import secrets
@@ -43,6 +43,8 @@ from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from habits_ui import HABITS_HTML
 from language_ui import LANGUAGE_HTML
+from reading_app import READING_HTML
+from portal_ui import PORTAL_MANIFEST, PORTAL_SW, PORTAL_SETTINGS_HTML, portal_icon
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("PM_DB") or os.path.join(BASE_DIR, "projects.db")
@@ -97,6 +99,40 @@ CREATE TABLE IF NOT EXISTS logs (
   created_at TEXT NOT NULL
 );
 -- Additive migration: the same database and backup keep all previous project records.
+CREATE TABLE IF NOT EXISTS personal_settings (
+  key TEXT PRIMARY KEY, value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workout_metrics (
+  day TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL,
+  PRIMARY KEY(day,metric)
+);
+CREATE TABLE IF NOT EXISTS workout_checks (
+  day TEXT NOT NULL, movement INTEGER NOT NULL CHECK(movement BETWEEN 0 AND 35),
+  PRIMARY KEY(day,movement)
+);
+CREATE TABLE IF NOT EXISTS books (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+  start_page INTEGER NOT NULL, current_page INTEGER NOT NULL, total_pages INTEGER,
+  state TEXT NOT NULL CHECK(state IN ('active','queued','done'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_books_one_active ON books(state) WHERE state='active';
+CREATE TABLE IF NOT EXISTS book_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+  day TEXT NOT NULL, from_page INTEGER NOT NULL, to_page INTEGER NOT NULL, notes TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_book_sessions_book ON book_sessions(book_id,id);
+CREATE TABLE IF NOT EXISTS english_checks (
+  week TEXT NOT NULL,
+  slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 41),
+  PRIMARY KEY (week,slot)
+);
+CREATE TABLE IF NOT EXISTS english_word_reviews (
+  word_id INTEGER PRIMARY KEY CHECK (word_id BETWEEN 0 AND 59),
+  added_day TEXT NOT NULL,
+  due TEXT NOT NULL,
+  step INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS daily_entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT NOT NULL CHECK (kind IN ('english','exercise','reading')),
@@ -493,8 +529,249 @@ def daily_api(method, parts, body):
         return {"ok": True, "id": entry_id}
 
 
+def study_date(value):
+    try:
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError()
+        parsed = date.fromisoformat(value)
+        if not 2000 <= parsed.year <= 2099:
+            raise ValueError()
+        return parsed
+    except ValueError:
+        raise BadRequest("تاریخ برنامه معتبر نیست.")
+
+
+REVIEW_DAYS = (1, 3, 7, 14, 30)
+
+
+def english_plan_api(method, parts, body):
+    if len(parts) != 2:
+        raise BadRequest("مسیر برنامهٔ زبان معتبر نیست.")
+    week = study_date(parts[1])
+    if week.weekday() != 5:
+        raise BadRequest("هفته را از شنبه انتخاب کن.")
+    with _db_lock, db() as conn:
+        if method == "GET":
+            checks = [r[0] for r in conn.execute(
+                "SELECT slot FROM english_checks WHERE week=? ORDER BY slot", (week.isoformat(),))]
+            reviews = [dict(r) for r in conn.execute(
+                "SELECT word_id,due,step FROM english_word_reviews ORDER BY due,word_id")]
+            first_week = conn.execute("SELECT MIN(week) FROM english_checks").fetchone()[0]
+            return {"checks": checks, "reviews": reviews, "first_week": first_week}
+        if method != "POST":
+            raise BadRequest("درخواست برنامهٔ زبان معتبر نیست.")
+        action = body.get("action")
+        item = body.get("id")
+        if action == "check":
+            checked = body.get("checked")
+            if type(item) is not int or not 0 <= item < 42 or type(checked) is not bool:
+                raise BadRequest("فعالیت یا وضعیت آن معتبر نیست.")
+            if checked:
+                conn.execute("INSERT OR IGNORE INTO english_checks(week,slot) VALUES (?,?)",
+                             (week.isoformat(), item))
+            else:
+                conn.execute("DELETE FROM english_checks WHERE week=? AND slot=?",
+                             (week.isoformat(), item))
+            return {"ok": True}
+        if action not in ("add", "recall") or type(item) is not int or not 0 <= item < 60:
+            raise BadRequest("واژه یا وضعیت مرور معتبر نیست.")
+        today = study_date(body.get("day"))
+        tomorrow = today + timedelta(days=1)
+        if action == "add":
+            conn.execute("INSERT OR IGNORE INTO english_word_reviews(word_id,added_day,due) VALUES (?,?,?)",
+                         (item, today.isoformat(), tomorrow.isoformat()))
+        else:
+            remembered = body.get("remembered")
+            row = conn.execute("SELECT * FROM english_word_reviews WHERE word_id=?", (item,)).fetchone()
+            if type(remembered) is not bool or not row:
+                raise BadRequest("واژه برای مرور پیدا نشد.")
+            if not row["due"] or today < date.fromisoformat(row["due"]):
+                raise BadRequest("هنوز نوبت مرور این واژه نیست.")
+            step = row["step"] + 1 if remembered else 0
+            origin = date.fromisoformat(row["added_day"]) if remembered else today
+            due = "" if step == len(REVIEW_DAYS) else max(
+                tomorrow, origin + timedelta(days=REVIEW_DAYS[step])).isoformat()
+            conn.execute("UPDATE english_word_reviews SET added_day=?,due=?,step=? WHERE word_id=?",
+                         (origin.isoformat(), due, step, item))
+        return {"ok": True}
+
+
+def setting(conn, key):
+    r = conn.execute("SELECT value FROM personal_settings WHERE key=?", (key,)).fetchone()
+    return r[0] if r else None
+
+
+def workout_api(method, parts, body):
+    if len(parts) != 2:
+        raise BadRequest("مسیر تمرین معتبر نیست.")
+    day = study_date(parts[1])
+    with _db_lock, db() as conn:
+        if method == "GET":
+            ids = [r[0] for r in conn.execute(
+                "SELECT movement FROM workout_checks WHERE day=? ORDER BY movement", (day.isoformat(),))]
+            return {"checks": ids, "start_date": setting(conn, "workout_start")}
+        if method != "POST":
+            raise BadRequest("درخواست تمرین معتبر نیست.")
+        if "start_date" in body:
+            start = study_date(body.get("start_date"))
+            if start.weekday() != 5:
+                raise BadRequest("شروع دوره باید شنبه باشد.")
+            conn.execute("INSERT OR REPLACE INTO personal_settings(key,value) VALUES (?,?)",
+                         ("workout_start", start.isoformat()))
+        else:
+            index, checked = body.get("id"), body.get("checked")
+            expected = {5: range(0, 8), 6: range(8, 16), 1: range(16, 26), 3: range(26, 36)}
+            if type(index) is not int or index not in expected.get(day.weekday(), ()) or type(checked) is not bool:
+                raise BadRequest("این حرکت برای این روز معتبر نیست.")
+            if checked:
+                conn.execute("INSERT OR IGNORE INTO workout_checks VALUES (?,?)", (day.isoformat(), index))
+            else:
+                conn.execute("DELETE FROM workout_checks WHERE day=? AND movement=?", (day.isoformat(), index))
+        return {"ok": True}
+
+
+def workout_metrics_api(method, parts, body):
+    if len(parts) != 1:
+        raise BadRequest("مسیر رکورد تمرین معتبر نیست.")
+    with _db_lock, db() as conn:
+        if method == "GET":
+            rows = conn.execute("SELECT * FROM workout_metrics ORDER BY day DESC,metric")
+            return {"records": [dict(row) for row in rows]}
+        kinds = {"weight": 1000, "pushups": 10000, "pullups": 10000,
+                 "handstand": 3600, "lsit": 3600, "planche": 3600}
+        kind, value = body.get("metric"), body.get("value")
+        if (method != "POST" or not isinstance(kind, str) or kind not in kinds or
+                type(value) not in (int, float) or not 0 < value <= kinds[kind] or
+                (kind != "weight" and int(value) != value)):
+            raise BadRequest("مقدار رکورد معتبر نیست.")
+        day = study_date(body.get("day")).isoformat()
+        conn.execute("INSERT OR REPLACE INTO workout_metrics VALUES(?,?,?)",
+                     (day, kind, value))
+        return {"ok": True}
+
+
+def page_number(value, name):
+    if type(value) is not int or not 0 <= value <= 100000:
+        raise BadRequest(name + " باید یک عدد صحیح معتبر باشد.")
+    return value
+
+
+def add_book(conn, data):
+    if not isinstance(data.get("title"), str) or not text(data["title"], 180):
+        raise BadRequest("اسم کتاب را بنویس.")
+    title = text(data["title"], 180)
+    start = page_number(data.get("start_page", 0), "صفحهٔ شروع")
+    total = data.get("total_pages")
+    if total is not None:
+        total = page_number(total, "تعداد کل صفحه‌ها")
+        if total == 0 or start >= total:
+            raise BadRequest("تعداد کل صفحه‌ها باید بیشتر از صفحهٔ شروع باشد.")
+    state = "queued" if conn.execute("SELECT 1 FROM books WHERE state='active'").fetchone() else "active"
+    conn.execute("INSERT INTO books(title,start_page,current_page,total_pages,state) VALUES(?,?,?,?,?)",
+                 (title, start, start, total, state))
+
+
+def books_api(method, parts, body):
+    if len(parts) != 1:
+        raise BadRequest("مسیر کتاب‌خوانی معتبر نیست.")
+    with _db_lock, db() as conn:
+        if method == "GET":
+            books = [dict(r) for r in conn.execute("SELECT * FROM books ORDER BY id")]
+            sessions = [dict(r) for r in conn.execute("SELECT * FROM book_sessions ORDER BY day DESC,id DESC")]
+            return {"books": books, "sessions": sessions, "goal": 5}
+        if method != "POST":
+            raise BadRequest("درخواست کتاب‌خوانی معتبر نیست.")
+        action, item = body.get("action"), body.get("id")
+        if action == "add":
+            add_book(conn, body)
+            return {"ok": True}
+        if type(item) is not int or not 0 < item < (1 << 63):
+            raise BadRequest("شناسهٔ کتاب یا جلسه معتبر نیست.")
+        if action == "remove_log":
+            row = conn.execute("SELECT * FROM book_sessions WHERE id=?", (item,)).fetchone()
+            if not row or conn.execute("SELECT 1 FROM book_sessions WHERE book_id=? AND id>?",
+                                       (row["book_id"], item)).fetchone():
+                raise BadRequest("فقط آخرین ثبت آن کتاب قابل برگشت است.")
+            conn.execute("DELETE FROM book_sessions WHERE id=?", (item,))
+            conn.execute("UPDATE books SET current_page=? WHERE id=?", (row["from_page"], row["book_id"]))
+            return {"ok": True}
+        book = conn.execute("SELECT * FROM books WHERE id=?", (item,)).fetchone()
+        if not book:
+            raise BadRequest("کتاب پیدا نشد.")
+        if action == "start" and book["state"] == "queued":
+            if conn.execute("SELECT 1 FROM books WHERE state='active'").fetchone():
+                raise BadRequest("اول کتاب فعلی را تمام کن.")
+            conn.execute("UPDATE books SET state='active' WHERE id=?", (item,))
+        elif action == "reopen" and book["state"] == "done":
+            if conn.execute("SELECT 1 FROM books WHERE state='active'").fetchone():
+                raise BadRequest("ابتدا وضعیت کتاب فعال را مشخص کن.")
+            conn.execute("UPDATE books SET state='active' WHERE id=?", (item,))
+        elif action == "finish" and book["state"] == "active":
+            conn.execute("UPDATE books SET state='done' WHERE id=?", (item,))
+        elif action == "log" and book["state"] == "active":
+            day = study_date(body.get("day")).isoformat()
+            new_page = page_number(body.get("page"), "شمارهٔ صفحه")
+            old_page = book["current_page"]
+            if new_page <= old_page or (book["total_pages"] is not None and new_page > book["total_pages"]):
+                raise BadRequest("صفحه باید جلوتر از جای فعلی و داخل محدودهٔ کتاب باشد.")
+            if conn.execute("SELECT 1 FROM book_sessions WHERE book_id=? AND day>?", (item, day)).fetchone():
+                raise BadRequest("تاریخ نمی‌تواند قبل از جلسهٔ قبلی این کتاب باشد.")
+            notes = body.get("notes", "")
+            if not isinstance(notes, str):
+                raise BadRequest("یادداشت باید متن باشد.")
+            conn.execute("INSERT INTO book_sessions(book_id,day,from_page,to_page,notes) VALUES(?,?,?,?,?)",
+                         (item, day, old_page, new_page, text(notes, 4000)))
+            conn.execute("UPDATE books SET current_page=? WHERE id=?", (new_page, item))
+        else:
+            raise BadRequest("این تغییر برای وضعیت فعلی کتاب امکان‌پذیر نیست.")
+        return {"ok": True}
+
+
+def personal_plan_api(method, parts, body):
+    if len(parts) != 1:
+        raise BadRequest("مسیر تنظیم برنامه معتبر نیست.")
+    with _db_lock, db() as conn:
+        current = setting(conn, "private_plan")
+        if method == "GET":
+            return {"preset": json.loads(current) if current else None}
+        if method != "POST" or body.get("schema") != "pm-private-plan-v1":
+            raise BadRequest("این فایل تنظیمات برنامه معتبر نیست.")
+        if current:
+            return {"ok": True, "already_imported": True}
+        book = body.get("book")
+        if not isinstance(book, dict):
+            raise BadRequest("مشخصات شروع کتاب در فایل نیست.")
+        blocks = body.get("blocks")
+        if not isinstance(blocks, list) or not 1 <= len(blocks) <= 16:
+            raise BadRequest("فهرست برنامه در فایل معتبر نیست.")
+        clean = []
+        for b in blocks:
+            if not isinstance(b, dict) or b.get("area") not in ("english", "workout"):
+                raise BadRequest("بخش برنامه معتبر نیست.")
+            title, value = b.get("title"), b.get("text")
+            if not isinstance(title, str) or not isinstance(value, str) or not title.strip() or not value.strip():
+                raise BadRequest("عنوان یا متن برنامه معتبر نیست.")
+            clean.append({"area": b["area"], "title": title.strip()[:120], "text": value.strip()[:3800]})
+        if not conn.execute("SELECT 1 FROM books WHERE title=?", (book.get("title") if isinstance(book.get("title"), str) else "",)).fetchone():
+            add_book(conn, book)
+        conn.execute("INSERT INTO personal_settings(key,value) VALUES (?,?)",
+                     ("private_plan", json.dumps(clean, ensure_ascii=False)))
+        return {"ok": True}
+
+
 def api(method, path, body):
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
+
+    if parts and parts[0] == "workout-metrics":
+        return workout_metrics_api(method, parts, body)
+    if parts and parts[0] == "workout-plan":
+        return workout_api(method, parts, body)
+    if parts and parts[0] == "book-tracker":
+        return books_api(method, parts, body)
+    if parts and parts[0] == "personal-plan":
+        return personal_plan_api(method, parts, body)
+    if parts and parts[0] == "english-plan":
+        return english_plan_api(method, parts, body)
 
     if parts and parts[0] == "daily":
         return daily_api(method, parts, body)
@@ -798,6 +1075,13 @@ def application(environ, start_response):
         if path == "/robots.txt":
             return respond(200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
 
+        if method == "GET" and path == "/daily.webmanifest":
+            return respond(200, PORTAL_MANIFEST, "application/manifest+json; charset=utf-8")
+        if method == "GET" and path == "/daily-worker.js":
+            return respond(200, PORTAL_SW, "text/javascript; charset=utf-8")
+        if method == "GET" and path in ("/daily-icon-192.png", "/daily-icon-512.png"):
+            return respond(200, portal_icon(int(path[12:-4])), "image/png")
+
         # ---- login gate ------------------------------------------------
         if ON_VERCEL and len(password()) < 8:
             return respond(500, setup_error_page(RuntimeError("PM_PASSWORD is not set")), "text/html; charset=utf-8")
@@ -898,6 +1182,9 @@ PAGE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>پروژه‌هام</title>
+<link rel="manifest" href="/daily.webmanifest">
+<link rel="apple-touch-icon" href="/daily-icon-192.png">
+<meta name="theme-color" content="#0a0a0a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;800;900&display=swap" rel="stylesheet">
 <script>
@@ -1220,14 +1507,21 @@ textarea.input{resize:vertical}
 <style>
 .daily-nav{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px;padding-bottom:12px}
 .daily-nav .btn[aria-pressed="true"]{font-weight:800;color:var(--ink);outline:2px solid var(--accent);outline-offset:-2px}
-#projects-pane[hidden],#english-pane[hidden],#habits-pane[hidden],.topbar [hidden]{display:none!important}
-@media(max-width:420px){.daily-nav .btn{flex:1;justify-content:center;white-space:normal}}
+#projects-pane[hidden],#english-pane[hidden],#habits-pane[hidden],#reading-pane[hidden],.topbar [hidden]{display:none!important}
+@media(max-width:680px){
+  body{padding-bottom:calc(67px + env(safe-area-inset-bottom))}
+  .daily-nav{position:fixed;inset:auto 0 0;z-index:25;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--stroke2)}
+  .daily-nav .btn{justify-content:center;white-space:normal;text-align:center;padding:5px 3px;min-height:44px;font-size:12px}
+}
 </style>
 <nav class="wrap daily-nav" aria-label="بخش‌های برنامه">
   <button type="button" class="btn" data-daily-view="projects" aria-controls="projects-pane" aria-pressed="true">پروژه‌ها</button>
-  <button type="button" class="btn" data-daily-view="english" aria-controls="english-pane" aria-pressed="false">یادگیری زبان</button>
-  <button type="button" class="btn" data-daily-view="habits" aria-controls="habits-pane" aria-pressed="false">ورزش و مطالعه</button>
+  <button type="button" class="btn" data-daily-view="english" aria-controls="english-pane" aria-pressed="false">زبان</button>
+  <button type="button" class="btn" data-daily-view="habits" aria-controls="habits-pane" aria-pressed="false">ورزش</button>
+  <button type="button" class="btn" data-daily-view="reading" aria-controls="reading-pane" aria-pressed="false">کتاب</button>
 </nav>
+""" + PORTAL_SETTINGS_HTML + r"""
 <div class="wrap" id="projects-pane">
   <div class="hello">
     <div><h1 id="greet"></h1><p id="summaryLine"></p></div>
@@ -1738,6 +2032,9 @@ document.addEventListener("keydown", e => {
 load().catch(e => { $("#list").innerHTML = `<div class="empty glass">${esc(e.message)}</div>`; });
 </script>
 """ + LANGUAGE_HTML + HABITS_HTML + """
+<div class="wrap" id="reading-pane" hidden>
+""" + READING_HTML + """
+</div>
 <script>
 (() => {
   const viewButtons = [...document.querySelectorAll('.daily-nav [data-daily-view]')];
@@ -1751,8 +2048,16 @@ load().catch(e => { $("#list").innerHTML = `<div class="empty glass">${esc(e.mes
     document.getElementById('search').closest('.search').hidden = !projects;
     document.getElementById('newBtn').hidden = !projects;
     document.dispatchEvent(new CustomEvent('daily:view', {detail:view}));
+    if(view==='reading') document.dispatchEvent(new CustomEvent('daily:habit-kind',{detail:'reading'}));
   }
-  for (const button of viewButtons) button.addEventListener('click', () => setView(button.dataset.dailyView));
+  const currentView=()=>viewButtons.some(b=>('#'+b.dataset.dailyView)===location.hash)?location.hash.slice(1):'projects';
+  for (const button of viewButtons) button.addEventListener('click', () => {
+    const view=button.dataset.dailyView;
+    if(currentView()===view) {setView(view);return;}
+    location.hash=view;
+  });
+  window.addEventListener('hashchange',()=>{setView(currentView());window.scrollTo(0,0);});
+  setView(currentView());
 })();
 </script>
 </body>

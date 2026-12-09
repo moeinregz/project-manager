@@ -1,4 +1,7 @@
 """Embedded daily exercise and reading tracker."""
+from workout_plan import WORKOUT_HTML
+from workout_metrics import WORKOUT_METRICS_HTML
+
 HABITS_HTML = r"""
 <style>
 #habits-pane[hidden],#habits-pane [hidden]{display:none!important}
@@ -48,12 +51,15 @@ HABITS_HTML = r"""
 </style>
 <section id="habits-pane" dir="rtl" aria-labelledby="hb-heading" hidden>
   <div class="hb-hero">
-    <h1 id="hb-heading">ورزش و مطالعه</h1>
+    <h1 id="hb-heading">ورزش</h1>
+    <div id="workout-private-notes" class="private-plan-cards" hidden></div>
     <p class="hb-muted">تمرین‌ها و کتاب‌هایت را ثبت کن و ببین این هفته چقدر پیش رفته‌ای.</p>
   </div>
+  __WORKOUT_PLAN__
+  __WORKOUT_METRICS__
   <div role="group" aria-label="نوع فعالیت" class="hb-tabs">
     <button type="button" data-kind="exercise" aria-pressed="true">ورزش</button>
-    <button type="button" data-kind="reading" aria-pressed="false">مطالعه</button>
+    <button type="button" data-kind="reading" aria-pressed="false">یادداشت‌های قدیمی مطالعه</button>
   </div>
   <p id="hb-message" class="hb-message" role="status" aria-live="polite" hidden></p>
   <div class="hb-card hb-progress">
@@ -350,6 +356,7 @@ HABITS_HTML = r"""
   pane.querySelectorAll('.hb-tabs button').forEach(b=>b.addEventListener('click',() => {
     if (busy) return;
     kind = b.dataset.kind;
+    document.dispatchEvent(new CustomEvent('daily:habit-kind',{detail:kind}));
     dayFilter = '';
     controls();
     resetForm();
@@ -357,6 +364,8 @@ HABITS_HTML = r"""
   }));
   document.addEventListener('daily:view',ev => {
     if (ev.detail !== 'habits' || busy) return;
+    if(kind!=='exercise'){kind='exercise';dayFilter='';controls();resetForm();}
+    document.dispatchEvent(new CustomEvent('daily:habit-kind',{detail:'exercise'}));
     if (!editing && !dayFilter) field('day').value = localStamp();
     load(kind);
   });
@@ -365,4 +374,4 @@ HABITS_HTML = r"""
   render();
 })();
 </script>
-"""
+""".replace("__WORKOUT_PLAN__", WORKOUT_HTML).replace("__WORKOUT_METRICS__", WORKOUT_METRICS_HTML)
