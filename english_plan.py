@@ -2,45 +2,50 @@
 
 WEEK_HTML = r"""
 <style>
-#week-plan {margin:0 0 16px}
-#week-plan .w-head,#week-plan .w-days,#week-plan .w-options{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+#week-plan {margin:0 0 12px}
+#week-plan .w-head,#week-plan .w-days,#week-plan .w-options{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #week-plan .w-head{justify-content:space-between}
-#week-plan .w-days{margin:12px 0}
-#week-plan .w-days button{flex:1;white-space:normal;min-inline-size:96px;font-size:13px}
+#week-plan .w-days{margin:8px 0}
+#week-plan .w-days button{flex:1;white-space:normal;min-inline-size:80px;font-size:12px}
 #week-plan [aria-pressed=true]{border-color:var(--accent);outline:1px solid var(--accent)}
-#week-plan .w-topics{margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#week-plan details{border:1px solid var(--stroke2);border-radius:11px;padding:8px;min-width:0}
-#week-plan summary{cursor:pointer;font-weight:800}
+#week-plan .w-topics{margin-top:12px}
+#week-plan details{border:1px solid var(--stroke2);border-radius:11px;padding:8px;margin-top:8px;min-width:0}
+#week-plan summary{cursor:pointer;font-weight:700}
 #week-plan p{margin-block:5px}
 #week-plan ul{padding-inline-start:20px;margin-block:6px;overflow-wrap:anywhere}
-#week-plan li{margin-block:5px}
+#week-plan li{margin-block:4px}
 #week-plan progress{width:100%;margin:7px 0 0}
 #week-plan .w-vocab{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#week-plan .w-check{display:flex;gap:7px;align-items:center;margin-top:8px;padding:4px 0}
-#week-plan .w-check input{width:auto;accent-color:var(--accent)}
-#week-plan .w-sub{margin:12px 0}
+#week-plan .w-primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#week-plan .w-step{background:var(--bg2);border:1px solid var(--stroke2);border-radius:12px;padding:clamp(9px,3vw,16px)}
+#week-plan .w-step h3{margin:4px 0 8px}
+#week-plan .w-step .w-options{margin-top:9px}
 #week-plan [hidden]{display:none!important}
-@media(max-width:550px){#week-plan .w-topics{grid-template-columns:minmax(0,1fr)}}
 </style>
 <article class="en-card" id="week-plan" dir="rtl" aria-labelledby="w-heading">
-  <div class="w-head">
-    <div><h2 id="w-heading">برنامهٔ هفتگی ۶۰ دقیقه‌ای</h2><p id="w-dates" class="en-muted"></p></div>
+  <p class="en-muted" id="w-day-status"></p>
+  <h2 id="w-heading">درس امروز</h2>
+  <p id="w-day-title"></p>
+  <p id="w-description" class="en-muted"></p>
+  <div class="w-options">
+    <button class="btn w-primary" type="button" id="w-now">شروع درس امروز</button>
+    <button class="btn" type="button" id="w-log">ثبت زمان و یادداشت</button>
+  </div>
+  <p class="en-muted" id="w-message" role="status"></p>
+  <div id="w-topics" class="w-topics"></div>
+  <details id="w-calendar">
+    <summary>برنامهٔ هفته و انتخاب روز</summary>
+    <p id="w-dates" class="en-muted"></p>
     <div class="w-options">
       <button class="btn" type="button" id="w-prev">هفتهٔ قبل</button>
-      <button class="btn" type="button" id="w-now">شروع درس امروز</button>
+      <button class="btn" type="button" id="w-current">برگشت به امروز</button>
       <button class="btn" type="button" id="w-next">هفتهٔ بعد</button>
     </div>
-  </div>
-  <p class="en-muted">۱۵ دقیقه واژگان، ۱۰ هم‌آیی‌ها، ۱۰ افعال چندکلمه‌ای و اصطلاح، ۱۰ گرامر، ۱۰ مهارت عملی، ۵ مرور. تیک‌ها انجام فعالیت را نشان می‌دهند؛ زمان واقعی را در فرم «ثبت مطالعه» وارد کن.</p>
-  <div id="w-total" aria-live="polite"></div>
-  <progress id="w-progress" value="0" max="42" aria-label="پیشرفت هفتگی"></progress>
-  <div class="w-days" id="w-days" role="group" aria-label="روزهای هفته"></div>
-  <p class="en-muted" id="w-message" role="status"></p>
-  <h3 id="w-day-title"></h3>
-  <p id="w-description" class="en-muted"></p>
-  <div id="w-topics" class="w-topics"></div>
-  <details class="w-sub" id="w-review"><summary id="w-review-title">مرور فاصله‌دار</summary><div id="w-review-cards"></div></details>
-  <p class="en-muted">محتوای این بخش یک بستهٔ شروع است. چک‌لیست در هفته‌های بعد جداگانه ذخیره می‌شود؛ درس‌های بیشتر در بانک پایین صفحه‌اند.</p>
+    <p id="w-total" class="en-muted"></p>
+    <progress id="w-progress" value="0" max="42" aria-label="پیشرفت هفتگی"></progress>
+    <div class="w-days" id="w-days" role="group" aria-label="روزهای هفته"></div>
+  </details>
+  <details id="w-review"><summary id="w-review-title">مرور واژه‌ها</summary><div id="w-review-cards"></div></details>
 </article>
 <script>
 (() => {
@@ -48,7 +53,7 @@ WEEK_HTML = r"""
   const get = id => document.getElementById(id);
   const dataset = __WEEK_DATA__;
   const titles = dataset.map(row => row.slice(0,3)).concat([['جمعه','Weekly Review & Assessment','مرور و ارزیابی']]);
-  const slotNames = ['واژگان','هم‌آیی‌ها (Collocations)','افعال چندکلمه‌ای و اصطلاح‌ها','گرامر','مهارت عملی','مرور'];
+  const slotNames = ['واژگان','ترکیب‌های رایج','افعال و اصطلاح‌ها','گرامر','تمرین کاربردی','مرور'];
   const mins = [15,10,10,10,10,5];
   const nf = new Intl.NumberFormat('fa-IR');
   const df = new Intl.DateTimeFormat('fa-IR',{day:'numeric', month:'long'});
@@ -59,7 +64,7 @@ WEEK_HTML = r"""
   const saturday = d => move(d,-((d.getDay()+1)%7));
   const pair = s => s.split('|').map(v => {const i=v.indexOf(':');return [v.slice(0,i),v.slice(i+1)];});
   const vocabulary = dataset.flatMap(day => pair(day[3]));
-  let week = saturday(new Date()), day = (new Date().getDay()+1)%7, state = null, loading = 0, pending = false;
+  let week = saturday(new Date()), day = (new Date().getDay()+1)%7, state = null, loading = 0, pending = false, step = null;
   function button(label, fn) { const b=el('button',label); b.type='button'; b.className='btn'; b.onclick=fn; return b; }
   function msg(text) { get('w-message').textContent=text; }
   async function api(url,data) {
@@ -78,18 +83,44 @@ WEEK_HTML = r"""
       render();
     } catch (e) { if(mark===loading)msg(e.message || 'برنامه بارگذاری نشد.'); }
   }
+  const daySlots = [0,1,2,3,4,5];
+  const checkedSlots=()=>new Set(state?.checks||[]);
+  const firstTodo=()=>daySlots.find(i=>!checkedSlots().has(day*6+i)) ?? null;
+  function showStep(index, focus=true) {
+    step=index;
+    render();
+    if(focus)get('w-step-title')?.focus();
+  }
   async function update(data) {
     if(pending || !state)return;
     pending=true;
     const url=path();
     msg('در حال ذخیره…');
-    panel.querySelectorAll('button,input').forEach(x=>x.disabled=true);
-    try { await api(url,data); msg('ذخیره شد.'); }
+    panel.querySelectorAll('button').forEach(b=>b.disabled=true);
+    let advance=false;
+    try {
+      await api(url,data);
+      if(data.action==='check'){
+        const existing=checkedSlots();
+        if(data.checked)existing.add(data.id);else existing.delete(data.id);
+        state.checks=[...existing];
+        if(data.checked){
+          const seen=step;
+          const next=[...daySlots.slice(seen+1),...daySlots.slice(0,seen)].find(i=>!existing.has(day*6+i));
+          step=next ?? null;
+          advance=true;
+        }
+      }
+      msg('ذخیره شد.');
+    }
     catch (e) { msg(e.message || 'ذخیره نشد.'); }
     finally {
       pending=false;
       panel.querySelectorAll('button').forEach(x=>x.disabled=false);
-      if(path()===url) { render(); await load(); }
+      if(path()===url){
+        render();await load();
+        if(advance)(get('w-step-title')||get('w-log')).focus();
+      }
     }
   }
   function list(terms, withReview, start) {
@@ -135,7 +166,14 @@ WEEK_HTML = r"""
       return area;
     }
     const row=dataset[day];
-    if(index<3)return list(pair(row[index+3]),index===0,day*10);
+    if(index<3){
+      const terms=pair(row[index+3]);
+      if(index!==0)return list(terms,false,0);
+      const area=el('div');
+      const extra=el('details');extra.id='w-word-tools';
+      extra.append(el('summary','تلفظ و افزودن به صف مرور'),list(terms,true,day*10));
+      area.append(list(terms,false,0),extra);return area;
+    }
     if(index===3) {
       const d=el('div');d.append(bdi(row[6]),el('p',row[7]),el('p',row[8]));return d;
     }
@@ -175,40 +213,64 @@ WEEK_HTML = r"""
     dest.replaceChildren(frag);
   }
   function render() {
-    const checks=new Set(state?state.checks:[]);
+    const checks=checkedSlots(), today=local(new Date());
+    const date=local(move(week,day)), isToday=date===today;
+    const completed=daySlots.filter(i=>checks.has(day*6+i)).length;
+    get('w-heading').textContent=isToday?'درس امروز':'درس '+titles[day][0];
+    get('w-day-status').textContent=state ? 'برنامهٔ ۶۰ دقیقه‌ای · '+nf.format(completed)+' از ۶ مرحله انجام شد' : 'برنامهٔ ۶۰ دقیقه‌ای';
     get('w-dates').textContent=df.format(week)+' تا '+df.format(move(week,6));
-    get('w-total').textContent=nf.format(checks.size)+' از ۴۲ فعالیت · '+nf.format(Math.round(checks.size*100/42))+'٪';
+    get('w-total').textContent=nf.format(checks.size)+' از ۴۲ فعالیت این هفته';
     get('w-progress').value=checks.size;
     get('w-days').replaceChildren(...titles.map((row,d)=>{
-      const count=[0,1,2,3,4,5].filter(n=>checks.has(d*6+n)).length;
-      const b=button(row[0]+' · '+nf.format(count)+'/۶',()=>{day=d;render(); get('w-day-title').focus();});
-      b.setAttribute('aria-pressed',String(day===d));b.title=row[1];return b;
+      const count=daySlots.filter(n=>checks.has(d*6+n)).length;
+      const b=button(row[0]+' · '+nf.format(count)+'/۶',()=>{day=d;step=null;render();get('w-now').focus();});
+      b.setAttribute('aria-pressed',String(day===d));b.title=row[1];b.disabled=pending;return b;
     }));
-    const heading=get('w-day-title');heading.tabIndex=-1;
-    heading.replaceChildren(el('span',titles[day][0]+' · '+titles[day][2]+' | '),bdi(titles[day][1]));
+    get('w-day-title').replaceChildren(el('span',titles[day][2]+' · '),bdi(titles[day][1]));
     const diff = state?.first_week ? Math.round((Date.parse(local(week))-Date.parse(state.first_week))/604800000) : -1;
-    get('w-description').textContent=day===6 && diff>=3 && (diff+1)%4===0
-      ? 'ارزیابی چهار‌هفته‌ای: از هر شش موضوع نمونه بگیر، یک متن و یک پاسخ شفاهی بنویس و اشتباه‌های پرتکرار را مقایسه کن.'
-      : (day===6 ? 'تمرین ارزیابی هفته؛ تسلط زبانی را فقط از روی این چک‌لیست قضاوت نکن.' : 'هر فعالیت را باز کن و پس از انجام تیک بزن.');
-    const expanded=[...get('w-topics').querySelectorAll('details')].filter(x=>x.open).map(x=>x.dataset.slot);
-    get('w-topics').replaceChildren(...slotNames.map((name,i)=>{
-      const id=day*6+i, d=el('details'); d.dataset.slot=String(id);d.open=expanded.includes(String(id)) || i===0;
-      const summary=el('summary',name+' · '+nf.format(mins[i])+' دقیقه'+(checks.has(id)?' ✓':''));
-      const label=el('label');label.className='w-check';const c=el('input');c.type='checkbox';c.checked=checks.has(id);c.disabled=!state || pending;
-      c.onchange=()=>update({action:'check',id,checked:c.checked});
-      label.append(c,el('span','انجام دادم: '+name));d.append(summary,context(i),label);return d;
-    }));
+    const monthly=day===6 && diff>=3 && (diff+1)%4===0;
+    get('w-description').textContent=monthly
+      ? 'ارزیابی چهار‌هفته‌ای: از هر شش موضوع نمونه بگیر و یک متن و یک پاسخ شفاهی آماده کن.'
+      : (completed===6?'درس این روز کامل شده؛ اگر خواستی زمان واقعی و یادداشتت رو ثبت کن.':'');
+    const begin=get('w-now');
+    begin.hidden=step!==null;begin.disabled=pending;
+    begin.textContent=completed===6?'مرور دوباره':completed?'ادامهٔ درس':isToday?'شروع درس امروز':'شروع این درس';
+    get('w-log').disabled=pending;
+    const topics=get('w-topics'), wordTools=get('w-word-tools')?.open;
+    topics.replaceChildren();
+    if(step!==null){
+      const i=step,id=day*6+i, done=checks.has(id), card=el('article');
+      card.className='w-step';
+      const sub=el('p','مرحلهٔ '+nf.format(i+1)+' از ۶ · '+nf.format(mins[i])+' دقیقه');
+      sub.className='en-muted';
+      const title=el('h3',slotNames[i]);title.id='w-step-title';title.tabIndex=-1;
+      const actions=el('div');actions.className='w-options';
+      const advance=button(done?(i<5?'مرحلهٔ بعد':'برگشت به خلاصه'):'انجام شد',()=>{
+        if(done)showStep(i<5?i+1:null);
+        else update({action:'check',id,checked:true});
+      });
+      advance.classList.add('w-primary');advance.disabled=pending||(!done&&!state);
+      actions.append(advance);
+      if(i>0)actions.append(button('مرحلهٔ قبل',()=>showStep(i-1)));
+      if(done)actions.append(button('برگرداندن تیک',()=>update({action:'check',id,checked:false})));
+      card.append(sub,title,context(i),actions);topics.append(card);
+      if(wordTools&&get('w-word-tools'))get('w-word-tools').open=true;
+    }
     renderReview();
   }
   function setWeek(shift) {
     if(pending)return;
     week=shift ? move(week,shift*7) : saturday(new Date());
     if(!shift)day=(new Date().getDay()+1)%7;
-    state=null;msg('');render();load();
+    step=null;state=null;msg('');render();load();
   }
   get('w-prev').onclick=()=>setWeek(-1);
-  get('w-now').onclick=()=>setWeek(0);
+  get('w-current').onclick=()=>setWeek(0);
+  get('w-now').onclick=()=>showStep(firstTodo() ?? 0);
   get('w-next').onclick=()=>setWeek(1);
+  get('w-log').onclick=()=>document.dispatchEvent(new CustomEvent('english:open-log',{
+    detail:{day:local(move(week,day)),title:titles[day][2]}
+  }));
   document.addEventListener('daily:view',e=>{if(e.detail==='english' && !pending)load();});
   render();
 })();

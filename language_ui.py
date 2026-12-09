@@ -10,6 +10,9 @@ LANGUAGE_HTML = r"""
 #english-pane .en-hero{padding:clamp(16px,4vw,36px);background:linear-gradient(130deg,var(--accent-soft),var(--panel) 72%);border:1px solid var(--accent-line);border-radius:20px;margin-bottom:16px}
 #english-pane .en-hero h1{font-size:clamp(24px,5vw,36px);line-height:1.35;margin:5px 0}
 #english-pane .en-muted,#english-pane small{color:var(--dim)}
+#english-pane .en-disclosure{background:var(--panel);border:1px solid var(--stroke2);border-radius:12px;margin:9px 0;padding:9px 12px}
+#english-pane .en-disclosure>summary{cursor:pointer;font-weight:700}
+#english-pane .en-disclosure>.en-card{margin-top:8px}
 #english-pane .en-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;align-items:start}
 #english-pane .en-card{min-width:0;background:var(--panel);border:1px solid var(--stroke2);border-radius:16px;padding:clamp(13px,3vw,20px)}
 #english-pane .en-card+.en-card,#english-pane .en-spacing{margin-top:13px}
@@ -42,36 +45,9 @@ LANGUAGE_HTML = r"""
 @media(max-width:470px){#english-pane{padding:12px 12px 44px}#english-pane .en-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#english-pane .en-words{grid-template-columns:1fr}}
 </style>
 <section id="english-pane" dir="rtl" aria-labelledby="en-title" hidden>
-  <div class="en-hero">
-    <small>برنامهٔ واژگان انگلیسی</small>
-    <h1 id="en-title">یادگیری زبان</h1>
-    <p>شروع از B2، تمرین برای C1 و بعد C2. پیشرفت اینجا یعنی تمرین و درس ثبت‌شده، نه نتیجهٔ آزمون تعیین سطح.</p>
-    <div class="en-stats">
-      <div class="en-stat"><small>امروز / هدف</small><strong id="en-today">۰ / ۶۰</strong><small>دقیقه</small></div>
-      <div class="en-stat"><small>۷ روز اخیر</small><strong id="en-week">۰</strong><small>دقیقه</small></div>
-      <div class="en-stat"><small>تداوم مطالعه</small><strong id="en-streak">۰</strong><small>روز پیاپی</small></div>
-      <div class="en-stat"><small>درس‌های ثبت‌شده</small><strong id="en-done">۰</strong><small id="en-bank-total"></small></div>
-    </div>
-    <progress id="en-progress" max="60" value="0" aria-label="پیشرفت تا هدف روزانه"></progress>
-  </div>
-  <div id="english-private-notes" class="private-plan-cards" hidden></div>
+  <h1 id="en-title" style="position:absolute;width:1px;height:1px;overflow:hidden">زبان</h1>
   __ENGLISH_WEEK_PLAN__
-  <div class="en-grid">
-    <div>
-      <article class="en-card">
-        <small id="en-recommendation"></small>
-        <div class="en-flex"><h2>درس روز</h2><button class="btn" type="button" id="en-pick-today">برو به پیشنهاد امروز</button></div>
-        <label>انتخاب درس<select id="en-picker"></select></label>
-        <div class="en-spacing" id="en-lesson"></div>
-        <h3 class="en-spacing">تمرین و بازخورد</h3>
-        <div id="en-questions"></div>
-        <div class="en-actions"><button class="btn en-primary" type="button" id="en-grade">بررسی جواب‌ها</button><button class="btn" type="button" id="en-use">ثبت این درس</button></div>
-        <p id="en-score" class="en-live" role="status"></p>
-        <h3 class="en-spacing">تمرین کاربردی</h3>
-        <div id="en-production"></div>
-      </article>
-    </div>
-    <div>
+  <details class="en-disclosure" id="en-log-panel"><summary>ثبت زمان و یادداشت</summary>
       <article class="en-card">
         <h2 id="en-form-title">ثبت مطالعه</h2>
         <p class="en-muted">درس همین‌جا یا تمرین خارج از سایت؛ چیزی که یاد گرفتی رو کوتاه یادداشت کن.</p>
@@ -90,13 +66,40 @@ LANGUAGE_HTML = r"""
           <p id="en-status" class="en-live" role="status"></p>
         </form>
       </article>
+  </details>
+  <details class="en-disclosure" id="en-history-panel"><summary>پیشرفت و سابقه</summary>
+  <div class="en-hero">
+    <small>برنامهٔ واژگان انگلیسی</small>
+    <p>شروع از B2، تمرین برای C1 و بعد C2. پیشرفت اینجا یعنی تمرین و درس ثبت‌شده، نه نتیجهٔ آزمون تعیین سطح.</p>
+    <div class="en-stats">
+      <div class="en-stat"><small>امروز / هدف</small><strong id="en-today">۰ / ۶۰</strong><small>دقیقه</small></div>
+      <div class="en-stat"><small>۷ روز اخیر</small><strong id="en-week">۰</strong><small>دقیقه</small></div>
+      <div class="en-stat"><small>تداوم مطالعه</small><strong id="en-streak">۰</strong><small>روز پیاپی</small></div>
+      <div class="en-stat"><small>درس‌های ثبت‌شده</small><strong id="en-done">۰</strong><small id="en-bank-total"></small></div>
+    </div>
+    <progress id="en-progress" max="60" value="0" aria-label="پیشرفت تا هدف روزانه"></progress>
+  </div>
+    <div id="english-private-notes" class="private-plan-cards" hidden></div>
       <article class="en-card">
         <div class="en-flex"><h2>سابقهٔ مطالعه</h2><button type="button" class="btn" id="en-reload">به‌روزرسانی</button></div>
         <div id="en-history"></div>
         <button type="button" class="btn en-spacing" id="en-more" hidden>مشاهدهٔ موارد بیشتر</button>
       </article>
-    </div>
-  </div>
+  </details>
+  <details class="en-disclosure" id="en-bank-panel"><summary>درس‌های بیشتر و آزمون</summary>
+      <article class="en-card">
+        <small id="en-recommendation"></small>
+        <div class="en-flex"><h2>بانک درس‌ها</h2><button class="btn" type="button" id="en-pick-today">برو به پیشنهاد امروز</button></div>
+        <label>انتخاب درس<select id="en-picker"></select></label>
+        <div class="en-spacing" id="en-lesson"></div>
+        <h3 class="en-spacing">تمرین و بازخورد</h3>
+        <div id="en-questions"></div>
+        <div class="en-actions"><button class="btn en-primary" type="button" id="en-grade">بررسی جواب‌ها</button><button class="btn" type="button" id="en-use">ثبت این درس</button></div>
+        <p id="en-score" class="en-live" role="status"></p>
+        <h3 class="en-spacing">تمرین کاربردی</h3>
+        <div id="en-production"></div>
+      </article>
+  </details>
 </section>
 <script>
 (() => {
@@ -387,6 +390,7 @@ LANGUAGE_HTML = r"""
         editId = entry.id;
         get('en-form-title').textContent = 'ویرایش مطالعه';
         dayField.value = entry.day;
+        openLog();
         get('en-amount').value = entry.amount;
         get('en-topic').value = entry.title;
         get('en-notes').value = entry.notes || '';
@@ -439,6 +443,18 @@ LANGUAGE_HTML = r"""
     showLesson(recommended(lessonStats())[0]);
   });
   get('en-grade').addEventListener('click', grade);
+  function openLog() {
+    const panel=get('en-log-panel');panel.open=true;
+    panel.scrollIntoView({block:'nearest'});
+  }
+  document.addEventListener('english:open-log',e=>{
+    if(!editId && !get('en-topic').value.trim() && !get('en-amount').value && !get('en-notes').value.trim()){
+      const detail=e.detail||{};
+      if(detail.title)get('en-topic').value=detail.title;
+      if(detail.day)dayField.value=detail.day;
+    }
+    openLog();get('en-amount').focus();
+  });
   get('en-use').addEventListener('click', () => {
     if (saving || !activeLesson) return;
     if (editId && !window.confirm('ویرایش فعلی کنار گذاشته بشه و یک مطالعهٔ جدید بسازیم؟')) return;
@@ -446,7 +462,7 @@ LANGUAGE_HTML = r"""
     get('en-topic').value = activeLesson.name;
     fillLink(activeLesson.id);
     status('مدت واقعی تمرین و یادداشتت رو وارد کن؛ درس بعد از ذخیره ثبت می‌شه.');
-    get('en-amount').focus();
+    openLog();get('en-amount').focus();
   });
   get('en-clear').addEventListener('click', () => resetForm());
   get('en-reload').addEventListener('click', () => load());
